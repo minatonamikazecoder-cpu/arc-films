@@ -497,13 +497,28 @@ function initServiceCards() {
 
 // ===== VIDEO MODAL =====
 function initVideoModal() {
-  const modal = qs('#videoModal');
+  let modal = qs('#videoModal');
+  
+  if (!modal) {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="video-modal" id="videoModal">
+        <div class="video-modal-overlay" id="videoModalOverlay"></div>
+        <div class="video-modal-inner">
+          <button class="video-modal-close" id="videoModalClose">✕</button>
+          <div class="video-modal-content">
+            <video id="modalVideo" controls style="display: none; width: 100%;"></video>
+            <div id="modalIframeContainer" style="display: none; width: 100%; aspect-ratio: 16/9;"></div>
+          </div>
+        </div>
+      </div>
+    `);
+    modal = qs('#videoModal');
+  }
+  
   const modalVideo = qs('#modalVideo');
   const iframeContainer = qs('#modalIframeContainer');
   const closeBtn = qs('#videoModalClose');
   const overlay = qs('#videoModalOverlay');
-  
-  if (!modal || !modalVideo) return;
   
   function getYouTubeEmbedUrl(url) {
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
@@ -530,6 +545,8 @@ function initVideoModal() {
       }
       modalVideo.style.display = 'block';
       modalVideo.src = src;
+      modalVideo.muted = false; // Always unmute Cloudinary/MP4 videos when opening
+      modalVideo.volume = 1;
       modalVideo.play().catch(() => {});
     }
     
@@ -548,6 +565,9 @@ function initVideoModal() {
     }
   }
   
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  if (overlay) overlay.addEventListener('click', closeModal);
+  
   // All video trigger buttons
   const triggers = qsa('[data-video]');
   triggers.forEach(trigger => {
@@ -557,8 +577,66 @@ function initVideoModal() {
     });
   });
   
-  if (closeBtn) closeBtn.addEventListener('click', closeModal);
-  if (overlay) overlay.addEventListener('click', closeModal);
+  // Add modal opening capability to all grid videos
+  const gridVideos = qsa('.video-work-item, .logo-anim-item, .three-d-item, .shortform-item, .anim3d-item, .work-item');
+  gridVideos.forEach(item => {
+    const source = item.querySelector('video source');
+    if (!source) return;
+    
+    // Check if it already has a link button we should hijack
+    const existingLink = item.querySelector('.work-item-link');
+    if (existingLink) {
+      existingLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        openModal(source.src);
+      });
+      return; // Skip adding the center play button if it has an overlay link
+    }
+    
+    if (getComputedStyle(item).position === 'static') {
+      item.style.position = 'relative';
+    }
+    
+    const overlayBtn = document.createElement('div');
+    overlayBtn.className = 'grid-play-overlay';
+    overlayBtn.innerHTML = `
+      <div style="background:rgba(0,0,0,0.6); width:50px; height:50px; border-radius:50%; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); transform:scale(0.9); transition:transform 0.3s ease;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="white" style="margin-left:4px;">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+      </div>
+    `;
+    
+    Object.assign(overlayBtn.style, {
+      position: 'absolute',
+      inset: '0',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: 'rgba(0,0,0,0.2)',
+      opacity: '0',
+      transition: 'opacity 0.3s ease',
+      cursor: 'pointer',
+      zIndex: '10'
+    });
+    
+    item.appendChild(overlayBtn);
+    
+    item.addEventListener('mouseenter', () => {
+      overlayBtn.style.opacity = '1';
+      overlayBtn.firstElementChild.style.transform = 'scale(1)';
+    });
+    item.addEventListener('mouseleave', () => {
+      overlayBtn.style.opacity = '0';
+      overlayBtn.firstElementChild.style.transform = 'scale(0.9)';
+    });
+    
+    overlayBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openModal(source.src);
+    });
+  });
   
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeModal();
