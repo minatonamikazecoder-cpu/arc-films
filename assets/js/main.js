@@ -763,7 +763,9 @@ function initLazyYouTube() {
     
     container.addEventListener('click', () => {
       const newIframe = document.createElement('iframe');
-      newIframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`;
+      // Removed autoplay=1 because dynamic injection causes browsers to block unmuted autoplay, 
+      // which forces YouTube to play muted without a visible unmute button (giving users no option to unmute).
+      newIframe.src = `https://www.youtube.com/embed/${videoId}?rel=0`;
       newIframe.title = title;
       newIframe.frameBorder = '0';
       newIframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
